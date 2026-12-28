@@ -1,0 +1,127 @@
+<mujoco model="turtlebot4_headless">
+  <!-- Physics-only headless MuJoCo model of the TurtleBot 4 Standard.
+       Derived from the official Humble URDF (total mass 3.945 kg, wheel
+       radius 0.03575 m, wheel separation 0.233 m). Visual STL meshes
+       (contype=0, conaffinity=0, mass=0) are omitted to keep this companion
+       repository lightweight while preserving bit-for-bit identical dynamics. -->
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.001" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <default>
+    <default class="collision">
+      <geom contype="1" conaffinity="1" friction="0.9 0.005 0.0001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <geom name="floor" type="plane" size="12 12 0.05" pos="0 0 0"
+          friction="0.9 0.005 0.0001"/>
+
+    <body name="base_link" pos="0 0 0.03575">
+      <freejoint name="base"/>
+      <inertial pos="0 0 0.03845" mass="1.7422008547"
+                fullinertia="0.0122372188034 0.0122372188034 0.023429117094 0 0 0"/>
+      <geom name="chassis" type="cylinder" size="0.164 0.0392" pos="0 0 0.01345"
+            class="collision"/>
+
+      <body name="bumper_link" pos="0 0 0.00345">
+        <inertial pos="0.08 0 0.02" mass="0.0757478632479"
+                  fullinertia="0.00102136550899 0.000191016178212 0.00116973830114 3.44161931624e-08 1.09340896806e-06 -5.09101388889e-10"/>
+      </body>
+
+      <body name="left_wheel" pos="0 0.1165 0">
+        <joint name="left_wheel_joint" type="hinge" axis="0 1 0"
+               damping="0.001"/>
+        <inertial pos="0 0 0" mass="0.2"
+                  diaginertia="0.0000676532 0.000127806 0.0000676532"/>
+        <geom name="left_wheel_collision" type="cylinder" size="0.03575 0.0075"
+              euler="1.5708 0 0" class="collision"/>
+      </body>
+
+      <body name="right_wheel" pos="0 -0.1165 0">
+        <joint name="right_wheel_joint" type="hinge" axis="0 1 0"
+               damping="0.001"/>
+        <inertial pos="0 0 0" mass="0.2"
+                  diaginertia="0.0000676532 0.000127806 0.0000676532"/>
+        <geom name="right_wheel_collision" type="cylinder" size="0.03575 0.0075"
+              euler="1.5708 0 0" class="collision"/>
+      </body>
+
+      <body name="front_caster_link" pos="0.125 0 -0.02575">
+        <inertial pos="0 0 0" mass="0.00757478632479"
+                  diaginertia="3.02991452991e-07 3.02991452991e-07 3.02991452991e-07"/>
+        <geom name="caster" type="sphere" size="0.01"
+              friction="0.1 0.005 0.0001" class="collision"/>
+      </body>
+
+      <body name="shell_link" pos="0 0 0.05845">
+        <inertial pos="0 0 0" mass="0.295416666667"
+                  fullinertia="0.00213075229918 0.00124731295394 0.0032158007256 -1.04285870726e-06 -4.38584445833e-05 4.27570933761e-06"/>
+
+        <body name="rplidar_link" pos="-0.04 0 0.098715" euler="0 0 1.57079633">
+          <inertial pos="0 0 0" mass="0.128771367521"
+                    diaginertia="0.00014594090844 9.27311401709e-05 0.000161403547009"/>
+        </body>
+
+        <body name="oakd_camera_bracket" pos="-0.118 0 0.05257">
+          <inertial pos="0 0 0" mass="0.0249967948718"
+                    fullinertia="4.38717231838e-05 4.24025176282e-05 1.06770400641e-05 0 6.86874049145e-06 0"/>
+          <body name="oakd_pro_link" pos="0.0584 0 0.09676">
+            <inertial pos="0 0 0" mass="0.0462061965812"
+                      fullinertia="1.53370486111e-06 1.15691226496e-05 1.21615921368e-05 0 0 0"/>
+          </body>
+        </body>
+
+        <body name="front_left_tower_standoff" pos="0.03063 0.11431 0.14757">
+          <inertial pos="0 0 0" mass="0.196944444444"
+                    diaginertia="1.48496111111e-07 3.98608965491e-05 3.98608965491e-05"/>
+        </body>
+        <body name="front_right_tower_standoff" pos="0.03063 -0.11431 0.14757">
+          <inertial pos="0 0 0" mass="0.196944444444"
+                    diaginertia="1.48496111111e-07 3.98608965491e-05 3.98608965491e-05"/>
+        </body>
+        <body name="rear_left_tower_standoff" pos="-0.07607 0.09066 0.14757">
+          <inertial pos="0 0 0" mass="0.196944444444"
+                    diaginertia="1.48496111111e-07 3.98608965491e-05 3.98608965491e-05"/>
+        </body>
+        <body name="rear_right_tower_standoff" pos="-0.07607 -0.09066 0.14757">
+          <inertial pos="0 0 0" mass="0.196944444444"
+                    diaginertia="1.48496111111e-07 3.98608965491e-05 3.98608965491e-05"/>
+        </body>
+
+        <body name="tower_sensor_plate" pos="0 0 0.25257">
+          <inertial pos="0 0 0" mass="0.251482905983"
+                    diaginertia="0.000704321046912 0.00062896100515 0.00133305594469"/>
+        </body>
+      </body>
+
+      <body name="front_left_bottom_weight_block"
+            pos="0.06005267 0.08758841 0.06213546">
+        <inertial pos="0.1 0 0" mass="0.0462061965812"
+                  fullinertia="7.08106175214e-06 3.30550040598e-06 9.76277850427e-06 -2.55599044872e-06 0 0"/>
+      </body>
+      <body name="front_left_top_weight_block"
+            pos="0.06005267 0.08758841 0.07113546">
+        <inertial pos="0.1 0 0" mass="0.0462061965812"
+                  fullinertia="7.08106175214e-06 3.30550040598e-06 9.76277850427e-06 -2.55599044872e-06 0 0"/>
+      </body>
+      <body name="front_right_bottom_weight_block"
+            pos="0.06005267 -0.08758841 0.06213546" euler="3.14159265 0 0">
+        <inertial pos="0.1 0 0" mass="0.0462061965812"
+                  fullinertia="7.08106175214e-06 3.30550040598e-06 9.76277850427e-06 -2.55599044872e-06 0 0"/>
+      </body>
+      <body name="front_right_top_weight_block"
+            pos="0.06005267 -0.08758841 0.07113546" euler="3.14159265 0 0">
+        <inertial pos="0.1 0 0" mass="0.0462061965812"
+                  fullinertia="7.08106175214e-06 3.30550040598e-06 9.76277850427e-06 -2.55599044872e-06 0 0"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <velocity name="left_motor" joint="left_wheel_joint" kv="2"
+              forcerange="-0.3 0.3"/>
+    <velocity name="right_motor" joint="right_wheel_joint" kv="2"
+              forcerange="-0.3 0.3"/>
+  </actuator>
+</mujoco>
