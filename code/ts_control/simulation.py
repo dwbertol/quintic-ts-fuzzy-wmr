@@ -150,8 +150,9 @@ def simulate_kinematic(
         prev_qp = qp_xy
 
         if ctrl.requires_qpp:
+            tau = float(dt) if filter_tau is None else float(filter_tau)
             u_raw = ctrl.control(q, qpr, err, qp=qp, qpp=qpp, controller_extra=extra)
-            extra = extra + dt * ctrl.extra_derivative(qp, extra, dt, error=err)
+            extra = extra + dt * ctrl.extra_derivative(qp, extra, tau, error=err)
         elif ctrl.requires_qp:
             u_raw = ctrl.control(q, qpr, err, qp=qp)
         else:
@@ -184,6 +185,7 @@ def simulate_mujoco(
     v_max: float = V_MAX,
     w_max: float = W_MAX,
     model_path: Path = HEADLESS_MODEL_PATH,
+    filter_tau: float | None = None,
     store_traces: bool = False,
 ) -> SimulationMetrics:
     """Closed-loop 3D MuJoCo physics benchmark (Table III & Figs. 3-4)."""
@@ -214,8 +216,9 @@ def simulate_mujoco(
         err = qr - q
 
         if ctrl.requires_qpp:
+            tau = float(dt) if filter_tau is None else float(filter_tau)
             u_raw = ctrl.control(q, qpr, err, qp=qp, qpp=qpp, controller_extra=extra)
-            extra = extra + dt * ctrl.extra_derivative(qp, extra, dt, error=err)
+            extra = extra + dt * ctrl.extra_derivative(qp, extra, tau, error=err)
         elif ctrl.requires_qp:
             u_raw = ctrl.control(q, qpr, err, qp=qp)
         else:

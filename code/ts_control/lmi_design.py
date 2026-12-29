@@ -421,3 +421,34 @@ def synthesize_all_gains(
         if verbose:
             print(f"    -> feasible alpha_max = {alpha:.6f}")
     return gains_map, alphas_map
+
+
+def synthesize_mu100_augmented_gains(
+    d: float = 0.1,
+    tpmax: float = TB4_TPMAX,
+    mu: float = 100.0,
+    *,
+    verbose: bool = True,
+) -> tuple[dict[str, tuple[np.ndarray, ...]], dict[str, float]]:
+    """Synthesize high-gain augmented LMI sets (mu=100) unlocked by anti-windup."""
+    gains_map: dict[str, tuple[np.ndarray, ...]] = {}
+    alphas_map: dict[str, float] = {}
+
+    specs = [
+        ("Aug-1", lambda: _bisect(lambda a: design_aug1(a, d=d, tpmax=tpmax, mu=mu), alpha_cap=10.0, tol=1e-3, max_iter=30)),
+        ("Aug-2R", lambda: _bisect(lambda a: design_aug2_robust(a, d=d, tpmax=tpmax, mu=mu), alpha_cap=10.0, tol=1e-3, max_iter=30)),
+        ("Aug-2C", lambda: _bisect(lambda a: design_aug2_coupled(a, d=d, tpmax=tpmax, mu=mu), alpha_cap=10.0, tol=1e-3, max_iter=30)),
+        ("Aug-2IR", lambda: _bisect(lambda a: design_aug2i_robust(a, d=d, tpmax=tpmax, mu=mu), alpha_cap=10.0, tol=1e-3, max_iter=30)),
+        ("Aug-2IC", lambda: _bisect(lambda a: design_aug2i_coupled(a, d=d, tpmax=tpmax, mu=mu), alpha_cap=10.0, tol=1e-3, max_iter=30)),
+    ]
+    for name, fn in specs:
+        if verbose:
+            print(f"  Synthesizing {name} (mu={mu:g}) ...", flush=True)
+        alpha, gains = fn()
+        if gains is None:
+            raise RuntimeError(f"LMI synthesis failed for {name} (mu={mu:g})")
+        gains_map[name] = gains
+        alphas_map[name] = float(alpha)
+        if verbose:
+            print(f"    -> feasible alpha_max = {alpha:.6f}")
+    return gains_map, alphas_map

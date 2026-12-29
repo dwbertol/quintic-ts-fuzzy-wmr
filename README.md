@@ -73,6 +73,10 @@ python reproduce.py --save-json code/outputs/res.json # Save all metrics as JSON
 | `Aug-2IR`  | Global| No           | 4     | `2 x 8`    | Double-integrator AW + integral freeze |
 | `Aug-2IC`  | Global| No           | 8     | `2 x 8`    | Double-integrator AW + integral freeze |
 
+Table III also reports the high-gain augmented tuning unlocked by anti-windup
+(`mu = 100`, `tau = 0.05 s`), and Fig. 4 plots `FF-4` and `Guechi` (`mu = 10`)
+against those `mu = 100` AW second-order responses.
+
 ## Notes on Headless Physics Model
 
 `code/models/turtlebot4_headless.xml` preserves every body, mass, inertia

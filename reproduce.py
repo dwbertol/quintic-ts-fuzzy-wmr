@@ -21,14 +21,22 @@ if str(CODE_DIR) not in sys.path:
     sys.path.insert(0, str(CODE_DIR))
 
 from ts_control.controllers import SECOND_ORDER_CONTROLLERS
-from ts_control.embedded_gains import DEFAULT_ALPHAS_MAP, DEFAULT_GAINS_MAP
+from ts_control.embedded_gains import (
+    DEFAULT_ALPHAS_MAP,
+    DEFAULT_GAINS_MAP,
+    MU100_AUG_ALPHAS_MAP,
+    MU100_AUG_GAINS_MAP,
+)
 from ts_control.figures import (
     generate_fig1_trajectory,
     generate_fig2_robot_kinematics,
     generate_fig3_benchmark,
     generate_fig3_block_diagram,
 )
-from ts_control.lmi_design import synthesize_all_gains
+from ts_control.lmi_design import (
+    synthesize_all_gains,
+    synthesize_mu100_augmented_gains,
+)
 from ts_control.simulation import (
     DEFAULT_D,
     SimulationMetrics,
@@ -104,18 +112,19 @@ def run_table2(
 def run_table3(
     traj: Trajectory,
     gains_map: dict[str, tuple[np.ndarray, ...]],
+    mu100_gains_map: dict[str, tuple[np.ndarray, ...]],
     *,
     store_traces: bool = True,
 ) -> dict[str, SimulationMetrics]:
     print(f"\n=== TABLE III: 3D MuJoCo Benchmark Under Global Saturation (|v|<={V_MAX}, |w|<={W_MAX}) ===")
-    print(f"{'Controller':<18} {'RMS_e (mm)':>11} {'Max_e (mm)':>11} {'ITAE':>9} {'|u|_max':>9} {'TV':>10}")
-    print("-" * 72)
+    print(f"{'Controller':<24} {'RMS_e (mm)':>11} {'Max_e (mm)':>11} {'ITAE':>9} {'|u|_max':>9} {'TV':>10}")
+    print("-" * 78)
 
     entries: list[tuple[str, str, bool]] = [
         ("Guechi", "Guechi", True),
         ("Guechi-I", "Guechi-I", True),
         ("FF-4", "FF-4", True),
-        ("Aug-1", "Aug-1", True),
+        ("Aug-1 (mu=10)", "Aug-1", True),
         ("Aug-2R (no AW)", "Aug-2R", False),
         ("Aug-2R (AW)", "Aug-2R", True),
         ("Aug-2C (no AW)", "Aug-2C", False),
@@ -125,7 +134,7 @@ def run_table3(
         ("Aug-2IC (no AW)", "Aug-2IC", False),
         ("Aug-2IC (AW)", "Aug-2IC", True),
     ]
-    trace_keys = {"FF-4", "Guechi", "Aug-2R (AW)", "Aug-2C (AW)", "Aug-2IC (AW)"}
+    baseline_trace_keys = {"FF-4", "Guechi"}
     results: dict[str, SimulationMetrics] = {}
     for label, ctrl_name, use_aw in entries:
         m = simulate_mujoco(
@@ -134,20 +143,55 @@ def run_table3(
             gains=gains_map[ctrl_name],
             saturate=True,
             use_antiwindup=use_aw,
-            store_traces=store_traces and (label in trace_keys),
+            store_traces=store_traces and (label in baseline_trace_keys),
         )
         results[label] = m
         print(
-            f"{label:<18} {m.rms_e * 1e3:>11.2f} {m.max_e * 1e3:>11.2f} "
+            f"{label:<24} {m.rms_e * 1e3:>11.2f} {m.max_e * 1e3:>11.2f} "
             f"{m.itae:>9.2f} {m.max_u:>9.3f} {m.tv:>10.2f}"
         )
 
-    print("\nAnti-windup RMS error reduction in 3D MuJoCo:")
+    print("-" * 78)
+    print("High-gain augmented block unlocked by anti-windup (mu=100, tau=0.05 s):")
+    mu100_entries: list[tuple[str, str, float | None, str | None]] = [
+        ("Aug-1 (mu=100)", "Aug-1", None, None),
+        ("Aug-2R (AW, mu=100)", "Aug-2R", 0.05, "Aug-2R (AW)"),
+        ("Aug-2C (AW, mu=100)", "Aug-2C", 0.05, "Aug-2C (AW)"),
+        ("Aug-2IR (AW, mu=100)", "Aug-2IR", 0.05, None),
+        ("Aug-2IC (AW, mu=100)", "Aug-2IC", 0.05, "Aug-2IC (AW)"),
+    ]
+    mu100_fig_traces: dict[str, SimulationMetrics] = {}
+    for label, ctrl_name, tau, fig_key in mu100_entries:
+        m = simulate_mujoco(
+            ctrl_name,
+            traj,
+            gains=mu100_gains_map[ctrl_name],
+            saturate=True,
+            use_antiwindup=True,
+            filter_tau=tau,
+            store_traces=store_traces and (fig_key is not None),
+        )
+        results[label] = m
+        if fig_key is not None:
+            # Map Fig. 4 legend keys to the mu=100, tau=0.05 s AW traces.
+            mu100_fig_traces[fig_key] = m
+        print(
+            f"{label:<24} {m.rms_e * 1e3:>11.2f} {m.max_e * 1e3:>11.2f} "
+            f"{m.itae:>9.2f} {m.max_u:>9.3f} {m.tv:>10.2f}"
+        )
+
+    print("\nAnti-windup RMS error reduction in 3D MuJoCo (mu=10, tau=0.01 s):")
     for name in SECOND_ORDER_CONTROLLERS:
         e_no = results[f"{name} (no AW)"].rms_e * 1e3
         e_aw = results[f"{name} (AW)"].rms_e * 1e3
         pct = 100.0 * (1.0 - e_aw / e_no)
         print(f"  {name:<8}: {e_no:6.2f} mm -> {e_aw:6.2f} mm ({pct:5.1f}% reduction)")
+    if mu100_fig_traces:
+        results["_fig_traces"] = {  # type: ignore[assignment]
+            "FF-4": results["FF-4"],
+            "Guechi": results["Guechi"],
+            **mu100_fig_traces,
+        }
     return results
 
 
@@ -187,16 +231,19 @@ def main(argv: list[str] | None = None) -> int:
     if args.synthesize:
         print("Synthesizing all LMI gains with CVXPY/CLARABEL ...")
         gains_map, alphas_map = synthesize_all_gains(d=DEFAULT_D, verbose=True)
+        print("Synthesizing high-gain augmented LMI sets (mu=100) ...")
+        mu100_gains_map, _ = synthesize_mu100_augmented_gains(d=DEFAULT_D, verbose=True)
     else:
         gains_map = DEFAULT_GAINS_MAP
         alphas_map = DEFAULT_ALPHAS_MAP
+        mu100_gains_map = MU100_AUG_GAINS_MAP
 
     traj_quintic = build_trajectory(trajectory_mode="quintic")
     traj_cubic = build_trajectory(trajectory_mode="original")
 
     t1 = print_table1(traj_cubic, traj_quintic) if not args.figures_only else {}
     t2 = run_table2(traj_quintic, gains_map, alphas_map) if not args.figures_only else {}
-    t3 = run_table3(traj_quintic, gains_map, store_traces=not args.tables_only)
+    t3 = run_table3(traj_quintic, gains_map, mu100_gains_map, store_traces=not args.tables_only)
 
     if not args.tables_only:
         out_dir: Path = args.output_dir
@@ -204,7 +251,8 @@ def main(argv: list[str] | None = None) -> int:
         generate_fig1_trajectory(traj_quintic, traj_cubic, out_dir / "fig_trajectory_quintic.pdf")
         generate_fig2_robot_kinematics(out_dir / "fig_robot_kinematics.pdf")
         generate_fig3_block_diagram(out_dir / "fig_block_diagram.pdf")
-        generate_fig3_benchmark(t3, traj_quintic, out_dir / "fig_benchmark_mujoco.pdf")
+        fig_traces = t3.pop("_fig_traces", t3)  # type: ignore[assignment]
+        generate_fig3_benchmark(fig_traces, traj_quintic, out_dir / "fig_benchmark_mujoco.pdf")
         print(f"\nSaved all 4 figures to {out_dir}")
 
     if args.save_json is not None:
